@@ -8,7 +8,7 @@ Building upon previous work, this project acts as a practical extension of the c
 ## Core Algorithms
 
 The learning foundation of this repository uses the same algorithmic base developed in my core Q-Learning project.
-See **[internship](https://github.com/flaviapetrr/internship/tree/main)** for the full theoretical breakdownof each method. Only a brief summary is given here.
+See **[internship](https://github.com/flaviapetrr/internship/tree/main/QLearning)** for the full theoretical breakdownof each method. Only a brief summary is given here.
 
 The agent is model-free and value-based, with several configurable components:
 
@@ -70,7 +70,7 @@ For detailed step-by-step instructions on how to physically build and configure 
 
 ## References
 
-The theoretical foundation of the algorithms used here is detailed in **[internship](https://github.com/flaviapetrr/internship/tree/main)**, and relies on the following literature:
+The theoretical foundation of the algorithms used here is detailed in **[internship](https://github.com/flaviapetrr/internship/tree/main/QLearning)**, and relies on the following literature:
 
 - Sutton, R. S., & Barto, A. G. (2018). *Reinforcement Learning: An Introduction*. MIT Press.
 - Palminteri, S., et al. (2015). Contextual modulation of value signals in reward and punishment learning. *Nature Communications*, 6(1), 8096.
