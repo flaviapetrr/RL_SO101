@@ -1,0 +1,79 @@
+<mujoco model="scene">
+    <include file="so101_new_calib.xml" />
+
+    <visual>
+        <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0" />
+        <rgba haze="0.15 0.25 0.35 1" />
+        <global azimuth="160" elevation="-20" />
+    </visual>
+
+    <asset>
+        <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512"
+            height="3072" />
+        <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4"
+            rgb2="0.1 0.2 0.3"
+            markrgb="0.8 0.8 0.8" width="300" height="300" />
+        <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5"
+            reflectance="0.2" />
+    </asset>
+
+    <worldbody>
+        <light pos="0 0 3.5" dir="0 0 -1" directional="true" />
+        
+        <camera name="main_camera" pos="0 -0.5 0.5" xyaxes="1 0 0 0 1 1"/>
+
+        <geom name="floor" size="0 0 0.05" pos="0 0 0" type="plane" material="groundplane" />
+        <geom name="floor_for_collision" type="plane" size="1 1 0.1" rgba="0.8 0.9 0.8 0" condim="3"/>
+
+    
+    <site name="cell_0" type="box" pos="0.120 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_1" type="box" pos="0.150 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_2" type="box" pos="0.180 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_3" type="box" pos="0.210 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_4" type="box" pos="0.240 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_5" type="box" pos="0.270 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_6" type="box" pos="0.300 -0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_7" type="box" pos="0.120 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_8" type="box" pos="0.150 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_9" type="box" pos="0.180 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_10" type="box" pos="0.210 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_11" type="box" pos="0.240 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_12" type="box" pos="0.270 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_13" type="box" pos="0.300 -0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_14" type="box" pos="0.120 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_15" type="box" pos="0.150 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_16" type="box" pos="0.180 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_17" type="box" pos="0.210 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_18" type="box" pos="0.240 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_19" type="box" pos="0.270 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_20" type="box" pos="0.300 -0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_21" type="box" pos="0.120 0.000 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_22" type="box" pos="0.150 0.000 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_23" type="box" pos="0.180 0.000 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_24" type="box" pos="0.210 0.000 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_25" type="box" pos="0.240 0.000 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_26" type="box" pos="0.270 0.000 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_27" type="box" pos="0.300 0.000 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_28" type="box" pos="0.120 0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_29" type="box" pos="0.150 0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_30" type="box" pos="0.180 0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_31" type="box" pos="0.210 0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_32" type="box" pos="0.240 0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_33" type="box" pos="0.270 0.030 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_34" type="box" pos="0.300 0.030 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_35" type="box" pos="0.120 0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_36" type="box" pos="0.150 0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_37" type="box" pos="0.180 0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_38" type="box" pos="0.210 0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_39" type="box" pos="0.240 0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_40" type="box" pos="0.270 0.060 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_41" type="box" pos="0.300 0.060 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_42" type="box" pos="0.120 0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_43" type="box" pos="0.150 0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_44" type="box" pos="0.180 0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_45" type="box" pos="0.210 0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_46" type="box" pos="0.240 0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+    <site name="cell_47" type="box" pos="0.270 0.090 0.001" size="0.014 0.014 0.001" rgba="0.1 0.4 0.8 0.4"/>
+    <site name="cell_48" type="box" pos="0.300 0.090 0.001" size="0.014 0.014 0.001" rgba="0.2 0.6 1.0 0.4"/>
+</worldbody>
+</mujoco>
