@@ -45,8 +45,8 @@ Training a tabular agent directly on physical hardware is impractical, this proj
 To successfully deploy the learned policies to the physical world, the real SO-101 robot arm must be properly assembled, wired, and calibrated using the LeRobot framework. 
 
 For detailed step-by-step instructions on how to physically build and configure the robot you can refer to these guides:
-- by **SeeedStudio**: https://wiki.seeedstudio.com/lerobot_so100m/
-- by **HuggingFace**: https://huggingface.co/docs/lerobot/en/so101
+- by **[SeeedStudio](https://wiki.seeedstudio.com/lerobot_so100m/)**
+- by **[HuggingFace](https://huggingface.co/docs/lerobot/en/so101)**
 
 ## Prerequisites
 
