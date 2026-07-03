@@ -25,13 +25,13 @@ TRAINING_EPS        = 95
 MAX_EPS_STEPS       = 45
 
 GRID_SHAPE          = (7, 7) # (row, col) from xml robot origin
-GRID_ORIGIN         = (0.12, -0.09, 0.03) # in meters, (x, y, z)    
+GRID_ORIGIN         = (0.135, -0.09, 0.03) # in meters, (x, y, z)    
 CELL_SIZE           = 0.03 # in meters
 
 FIRST_GOAL_POS      = (6, 1) # (row, col), (0, 0) is bottom right
 SECOND_GOAL_POS     = (3, 6) # (row, col), (0, 0) is bottom right
 THIRD_GOAL_POS      = (0, 1) # (row, col), (0, 0) is bottom right
-GOAL_SEQUENCE = [SECOND_GOAL_POS, THIRD_GOAL_POS, FIRST_GOAL_POS, SECOND_GOAL_POS]
+GOAL_SEQUENCE       = [SECOND_GOAL_POS, THIRD_GOAL_POS, FIRST_GOAL_POS, SECOND_GOAL_POS]
 
 VIEWER_ENABLED      = True
 VIEWER_FREQ         = 10
@@ -57,7 +57,7 @@ ALPHA_V             = 0.3
 REAL_ROBOT_ENABLED  = True
 ROBOT_PORT          = "/dev/ttyACM0"
 ROBOT_ID            = "kappa"
-REAL_ROBOT_FREQ     = 3
+REAL_ROBOT_FREQ     = 10
 REAL_SAFE_Z         = 0.03
 TRAJ_DT             = 0.02
 N_INTERP_STEPS      = 20

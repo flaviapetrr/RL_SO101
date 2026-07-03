@@ -109,3 +109,38 @@ class SO101Physics:
             self.physics.step()
 
         return True
+
+    def forward_kinematics(self, qpos_dict_rad):
+        """
+        computes the EE cartesian position for a given joint configuration
+        WITHOUT stepping the simulation and WITHOUT issuing any control
+        command -> pure read, does not move anything, does not disturb
+        the simulator's current state
+
+        used to turn the REAL robot's encoder readings into a Cartesian
+        position according to the kinematic model, so that reading can
+        then be corrected via calibration.BilinearCorrection without ever
+        commanding a corrective movement
+
+        Args:
+            qpos_dict_rad: dict {motor_name: angle_in_radians}, same keys as MOTOR_NAMES
+
+        Returns:
+            (x, y, z) EE position according to the kinematic model, at the given joint config
+        """
+
+        # saving current sim state so this read never disturbs it
+        saved_qpos = self.physics.data.qpos.copy()
+
+        for name, val in qpos_dict_rad.items():
+            self.physics.named.data.qpos[name][0] = val
+
+        # recomputes kinematics only (no integration, no ctrl, no dynamics)
+        self.physics.forward()
+        xyz = self.physics.named.data.site_xpos['gripperframe'].copy()
+
+        # restoring sim state exactly as it was before this call
+        self.physics.data.qpos[:] = saved_qpos
+        self.physics.forward()
+
+        return tuple(xyz)

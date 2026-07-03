@@ -1,8 +1,3 @@
 __pycache__/
 
 .vscode/
-
-calibration_test.py 
-check_home.py 
-test_real.py
-test_sim.py
