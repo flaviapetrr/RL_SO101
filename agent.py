@@ -18,6 +18,7 @@ class QLearningAgent():
             epsilon_min: float          = 0.01,
             decay_rate: float           = 0.99,
             beta: float                 = 100,
+            theta: float                = 0.0001,
             q_init: float               = 0.0,
             gamma: float                = 0.99,
             alpha: float                = 0.1,
@@ -46,6 +47,7 @@ class QLearningAgent():
         self.epsilon_min            = epsilon_min
         self.decay_rate             = decay_rate
         self.beta                   = beta
+        self.theta                  = theta
         self.q_init                 = q_init
         self.gamma                  = gamma
         self.alpha                  = alpha

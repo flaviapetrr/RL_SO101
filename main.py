@@ -1,15 +1,13 @@
-import gymnasium as gym
-import numpy as np
 import math
-import time
-import random
 from train import Trainer
 from agent import CustomRewardWrapper
+from env import GridEnv
 from sim_env import SimGridEnv
-try:
-    from robot import RealRobotExecutor
-except ImportError:
-    RealRobotExecutor = None
+from real_env import RealGridEnv
+from lerobot.robots.so_follower.config_so_follower import SOFollowerRobotConfig
+from so101_nogripper import SO101NoGripper
+
+REAL_ROBOT_TRAINING = False
 
 UPDATE_MODES = ["std", "std_punish", "opposite", "relative", "relative_punish"]    
 PUNISH_MODES = ["std_punish", "opposite", "relative_punish"]
@@ -18,26 +16,29 @@ ACTION_MODES = ["epsilon_greedy", "softmax"]
 
 # --------------- CONFIG ---------------
 UPDATE_MODE         = UPDATE_MODES[0]
-REPLAY_MODE         = REPLAY_MODES[0]
+REPLAY_MODE         = REPLAY_MODES[1]
 ACTION_SELECT       = ACTION_MODES[1]
 
-TRAINING_EPS        = 95
-MAX_EPS_STEPS       = 45
+TRAINING_EPS        = 40 #95
+MAX_EPS_STEPS       = 35 #45
 
 GRID_SHAPE          = (7, 7) # (row, col) from xml robot origin
-GRID_ORIGIN         = (0.135, -0.09, 0.03) # in meters, (x, y, z)    
-CELL_SIZE           = 0.03 # in meters
+GRID_ORIGIN         = (0.135, -0.09, 0.03) # meters, (x, y, z)    
+CELL_SIZE           = 0.03 # meters
+START_POS           = (3, 3) # "random" or (r, c)
 
 FIRST_GOAL_POS      = (6, 1) # (row, col), (0, 0) is bottom right
 SECOND_GOAL_POS     = (3, 6) # (row, col), (0, 0) is bottom right
 THIRD_GOAL_POS      = (0, 1) # (row, col), (0, 0) is bottom right
-GOAL_SEQUENCE       = [SECOND_GOAL_POS, THIRD_GOAL_POS, FIRST_GOAL_POS, SECOND_GOAL_POS]
+#GOAL_SEQUENCE      = [SECOND_GOAL_POS, THIRD_GOAL_POS, FIRST_GOAL_POS, SECOND_GOAL_POS]
+GOAL_SEQUENCE       = [SECOND_GOAL_POS, THIRD_GOAL_POS]
 
-VIEWER_ENABLED      = True
+OBS_THRESHOLD       = 5.0 # deg
+VIEWER_ENABLED      = True # forced to False if REAL_ROBOT_TRAINING = True
 VIEWER_FREQ         = 10
 
 XML_PATH            = "./model/scene.xml"
-OUTDIR              = "./visuals"
+OUTDIR              = "./tests"
 
 # --------------- PARAMS ---------------
 
@@ -52,50 +53,58 @@ Q_INIT              = 0.0
 GAMMA               = 0.95 # discount factor
 ALPHA               = 0.3 # learning rate
 ALPHA_V             = 0.3    
+THETA               = 0.001 # treshold for ps
 
 # --------------- CONFIG ROBOT ---------------
-REAL_ROBOT_ENABLED  = True
-ROBOT_PORT          = "/dev/ttyACM0"
-ROBOT_ID            = "kappa"
-REAL_ROBOT_FREQ     = 10
-REAL_SAFE_Z         = 0.03
-TRAJ_DT             = 0.02
-N_INTERP_STEPS      = 20
+ROBOT_PORT           = "/dev/ttyACM0"
+ROBOT_ID             = "kappa"
+REAL_SAFE_Z          = 0.05
+N_INTERP_STEPS       = 10
+TRAJ_DT              = 0.03
+OBS_THRESHOLD        = 5.0 # deg - threshold checked on the first three joints
+SETTLE_TIME          = 0.15  # pause after each movement before reading the position
 
-def make_env(update_mode, goal_sequence=None):
+def make_env(update_mode, real_robot=None, goal_sequence=None):
     seq = goal_sequence or GOAL_SEQUENCE
-    env = SimGridEnv(
-        xml_path=XML_PATH,
-        origin_xyz=GRID_ORIGIN,
-        grid_shape=GRID_SHAPE,
-        cell_size=CELL_SIZE,
-        goal_sequence=seq
-    )
+    
+    if REAL_ROBOT_TRAINING:
+        print("[MAIN]   init real env")
+        env = RealGridEnv(
+            xml_path=XML_PATH,
+            origin_xyz=GRID_ORIGIN,
+            grid_shape=GRID_SHAPE,
+            cell_size=CELL_SIZE,
+            real_robot=real_robot,
+            goal_sequence=seq,
+            start_pos=START_POS,
+            safe_z=REAL_SAFE_Z,
+            n_interp_steps=N_INTERP_STEPS,
+            traj_dt=TRAJ_DT,
+            error_threshold_deg=OBS_THRESHOLD,
+            settle_time=SETTLE_TIME,
+        )
+    else:
+        print("[MAIN]   init sim env")
+        env = SimGridEnv(
+            xml_path=XML_PATH,
+            origin_xyz=GRID_ORIGIN,
+            grid_shape=GRID_SHAPE,
+            cell_size=CELL_SIZE,
+            goal_sequence=seq,
+            start_pos=START_POS
+        )
+ 
     env = CustomRewardWrapper(env, update_mode)
     return env
 
+
 def make_agent(env, update_mode, replay_mode, action_selection):
-
-    real_executor = None
-    if REAL_ROBOT_ENABLED:
-        if RealRobotExecutor is None:
-            raise ImportError("[MAIN]   RealRobotExecutor not found - check real_robot.py")
-        
-        print("[MAIN]   init real robot")
-        real_executor = RealRobotExecutor(
-            port=ROBOT_PORT,
-            robot_id=ROBOT_ID,
-            sim_env=env.unwrapped,
-            safe_z=REAL_SAFE_Z,
-            traj_dt=TRAJ_DT,
-            n_interp_steps=N_INTERP_STEPS,
-            max_steps=MAX_EPS_STEPS,
-        )
-        real_executor.connect()
-
     def env_factory(row, col):
-        return make_env(update_mode, goal_sequence=[(row, col)])
+        # used by replays
+        return CustomRewardWrapper(GridEnv(grid_shape=GRID_SHAPE, goal_sequence=[(row, col)]), update_mode)
         
+    viewer_enabled = VIEWER_ENABLED and not REAL_ROBOT_TRAINING
+    
     return Trainer(
         env,
         update_mode=update_mode,
@@ -107,26 +116,58 @@ def make_agent(env, update_mode, replay_mode, action_selection):
         epsilon_min=EPSILON_MIN,
         decay_rate=DECAY_RATE,
         beta=BETA,
+        theta=THETA,
         q_init=Q_INIT,
         gamma=GAMMA,
         alpha=ALPHA,
         alpha_v=ALPHA_V,
-        viewer_enabled=VIEWER_ENABLED,
+        viewer_enabled=viewer_enabled,
         viewer_freq=VIEWER_FREQ,
         env_factory=env_factory,
-        real_robot_executor=real_executor,
-        real_robot_freq=REAL_ROBOT_FREQ
+        real_robot_freq=9999999   # useless
     )
 
 if __name__ == "__main__":
-
-    env = make_env(UPDATE_MODE) 
+    real_robot = None
     
-    agent = make_agent(env, UPDATE_MODE, REPLAY_MODE, ACTION_SELECT)
+    if REAL_ROBOT_TRAINING:
+        print("[MAIN]   connecting to real robot")
+        config = SOFollowerRobotConfig(port=ROBOT_PORT, id=ROBOT_ID)
+        real_robot = SO101NoGripper(config)
+        real_robot.connect()
+        print("[MAIN]   ready")
 
     try:
+        import os
+        from datetime import datetime
+        
+        # Creazione di una cartella unica per questo test
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        test_dir = f"{OUTDIR}/{UPDATE_MODE}_{REPLAY_MODE}_{timestamp}"
+        os.makedirs(test_dir, exist_ok=True)
+
+        env = make_env(UPDATE_MODE, real_robot=real_robot) 
+        agent = make_agent(env, UPDATE_MODE, REPLAY_MODE, ACTION_SELECT)
+        
         agent.training()
+        
+        import plot
+        # Salvataggio visivi
+        plot.plot_qvalue_snapshots(agent, f"{test_dir}/snapshots_q.svg")
+        plot.plot_replay_trajectories(agent, f"{test_dir}/replay_trajs.svg")
+        
+        # Salvataggio CSV
+        agent.save_csv_logs(test_dir)
+
     finally:
-        # shutting down real robot if crash occurs
-        if hasattr(agent, 'real_robot_executor') and agent.real_robot_executor is not None:
-            agent.real_robot_executor.disconnect()
+        if real_robot is not None:
+            print("[MAIN]   taking robot to home pos")
+            try:
+                env.unwrapped._go_to_home()
+                import time
+                time.sleep(1)
+            except Exception as e:
+                print(f"[MAIN]  error in going to home pos: {e}")
+
+            print("[MAIN]   disconnected from real robot")
+            real_robot.disconnect()

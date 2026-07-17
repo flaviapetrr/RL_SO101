@@ -4,64 +4,80 @@ from sim_physics import SO101Physics
 
 class SimGridEnv(GridEnv):
     """
-    Extension of GridEnv calss by adding MuJoCo physics simulation backend
+    extension of GridEnv calss by adding MuJoCo physics simulation backend
 
-    Every time the RL class moves the agent in a new cell,
-    this class moves the virtual robot arm to the same cell in simulation
+    sychronizes the physical MuJoCo state thanks to the SO101Physics backend
+
+    combines the logical RL updates (GridEnv) and the IK (SO101Pyhisics) to update the simulation
     """
 
-    def __init__(self, xml_path, origin_xyz, grid_shape, cell_size, goal_sequence=None):
-        """
-        Initialises:
-            RL environment      -> GridEnv
-            physics simulator   -> SO101Physics
- 
-        Args:
-            xml_path:      path to the MuJoCo scene XML
-            origin_xyz:    real-world (x,y,z) of grid cell (0,0) in metres
-            grid_shape:    (rows, cols) of the grid
-            cell_size:     size of each cell in metres
-            goal_sequence: list of (row,col) goal positions passed to GridEnv
-        """
+    def __init__(
+            self,
+            xml_path,
+            origin_xyz, 
+            grid_shape,
+            cell_size,
+            goal_sequence   = None,
+            start_pos       = (3, 3)
+            ):
 
-        # initializing RL logic -> state stape, action space, goal seq, etc
-        super().__init__(grid_shape=grid_shape, goal_sequence=goal_sequence)
+        # initializing RL logic -> state space, action space, goal seq, etc
+        super().__init__(
+            grid_shape=grid_shape,
+            goal_sequence=goal_sequence,
+            start_pos=start_pos
+            )
+        
         # initializing physics simulator -> load XML, visual grid, prepare MuJoCo phyisics obj
         self.sim = SO101Physics(xml_path, origin_xyz, grid_shape, cell_size)
 
     @property
     def physics(self):
         """
-        exposes the dm_control Physics object as a direct attribute
-        train.py accesses it via self.env.unwrapped.physics —
-        this property makes that work without exposing SO101Physics internals.
+        exposes the dm_control.Physics object as a direct attribute
+        train.py accesses it via self.env.unwrapped.physics
+        this property makes that work without exposing SO101Physics internals
         """
-
         return self.sim.physics
     
     def reset(self, seed=None, options=None):
         """
         resets both the physics simulation and the RL environment
 
-        Order matters: 
-            sim resets first
+        order matters:
+            sim resets first -> back to homing position
             then GridEnv resets the agent position and goal phase
         """
-        # resetting MuJoCo -> all joints back to default positions
+        # resetting MuJoCo -> all joints back to home pos
         self.sim.reset()
-        # resetting RL state
-        return super().reset(seed=seed, options=options)
+
+        if hasattr(self, 'viewer') and self.viewer is not None:
+            self.viewer.sync()
+            import time
+            time.sleep(1.0)
+
+        # resetting RL state -> getting stating pos and resetting goal_phase
+        result = super().reset(seed=seed, options=options)
+
+        # moving arm to home pos
+        start_row, start_col = divmod(self.grid_pos, self.cols)
+        if not self.sim.move_to(start_row, start_col):
+            print(f"[SIM]    warning - IK failed moving to starting cell ({start_row},{start_col}) during reset")
+
+        return result
 
     def step(self, action):
         """
         runs one step of the RL loop and moves the virtual robot arm
+        extends GridEnv logic by adding kinematic execution
  
         Flow:
             GridEnv.step() handles all RL logic (state, reward, termination)
-            Check:
-                if the agent hit a wall -> skip the physics move
-                else move the arm in the simulator via IK to the new cell
- 
+            and checks if the agent hit a wall -> skip the physics move
+            
+            if not:
+            SO101Physics.move_to() handles the IK solution and movement
+            
         Args:
             action: integer 0-7 (one of the 8 directions)
  
@@ -69,10 +85,10 @@ class SimGridEnv(GridEnv):
             (state, reward, terminated, truncated, info)
         """
 
-        # running RL -> updating grid_pos, goal_phase, current_state
+        # running RL -> updating grid_pos, goal_phase, current_state, reward
         state, reward, terminated, truncated, info = super().step(action)
 
-        # hit wall -> agent stayed in place -> no physical movement
+        # hit wall -> agent stayed in place -> no physical movement, no IK solver called
         if info.get("msg") == "wall":
             return state, reward, terminated, truncated, info
 

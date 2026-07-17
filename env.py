@@ -1,17 +1,23 @@
 import gymnasium as gym
 import numpy as np
-from typing import Optional
 
 class GridEnv(gym.Env):
     """
-    RL environment representing a discrete gridwolrd
-    property: augmented state space to handle multiple rewards in sequence
+    extension of a gym environment to implement a 2D planar and discrete grid env (MDP)
+
+    handles the logic of a MDP
+
+    creates an augmented state to handle the request of reaching multiple goals sequentially
+    during the same training session: augmented_state = grid_pos * self.n_goals + phase
+
+    performs discrete action and returns the outcome
     """
     
     def __init__(
             self, 
             grid_shape: np.ndarray              = np.array([7, 7]), 
-            goal_sequence: Optional[np.ndarray] = None
+            goal_sequence                       = None,
+            start_pos                           = (3, 3)
             ):
         
         super().__init__()
@@ -19,7 +25,8 @@ class GridEnv(gym.Env):
         self.rows               = grid_shape[0]
         self.cols               = grid_shape[1]
         self.n_cells            = self.rows * self.cols # total nr of cells
-        self.goal_sequence      = goal_sequence if goal_sequence is not None else [(0, 0)]
+        self.goal_sequence      = list(goal_sequence) if goal_sequence is not None else [(0, 0)]
+        self.start_pos          = start_pos
         self.n_goals            = len(self.goal_sequence)
         self.n_states           = self.n_cells * self.n_goals # augmented state space
         self.grid_pos           = 0  # pos on grid in self.n_cells
@@ -37,22 +44,51 @@ class GridEnv(gym.Env):
                                     6: ( 0, -1), # sx
                                     7: (-1, -1), # up-sx
                                 }
+        
+        if isinstance(self.start_pos, str):
+            if self.start_pos != "random":
+                raise ValueError(f"Error: '{self.start_pos}' not valid.\nValid options: 'random' or tuple (r, c)")
+        else:
+            if not isinstance(self.start_pos, (tuple, list, np.ndarray)) or len(self.start_pos) != 2:
+                raise ValueError(f"Error: '{self.start_pos}' not valid.\nValid options: 'random' or tuple (r, c)")
+ 
+            start_r, start_c = self.start_pos
+            if not (0 <= start_r < self.rows and 0 <= start_c < self.cols):
+                raise ValueError(
+                    f"Error: start_pos {self.start_pos} is out of bounds for grid shape: {grid_shape},\nValid limits: rows: [0 - {self.rows - 1}], col: [0 - {self.cols - 1}]."
+                )
+
 
         
     def _encode(self, grid_pos, phase):
         """
-        converts (pos, phase) in single integer number
+        converts 2D space (grid_pos, phase) in 1D integer number
         in the augmented state space -> Q-table indexing
         """
-
         return grid_pos * self.n_goals + phase
 
     def reset(self, seed=None, options=None):
+        """
+        resets initial state at the beginning of every episode
+
+        -> handles random starting position
+        """
         super().reset(seed=seed)
-        grid_start          = (3, 3)
-        self.grid_pos       = (grid_start[0] * 7) + grid_start[1]
-        self.goal_phase     = 0
+        if isinstance(self.start_pos, str) and self.start_pos == "random":
+            # choosing random cell inside grid
+            start_r = int(np.random.randint(0, self.rows))
+            start_c = int(np.random.randint(0, self.cols))
+            grid_start = (start_r, start_c)
+        else:
+            # using given starting pos
+            grid_start = self.start_pos
+
+        # setting current state and position
+        self.grid_pos = (grid_start[0] * self.cols) + grid_start[1]
+        self.goal_phase = 0
+        # getting the augmented initial state to pass to the agent
         self.current_state  = self._encode(self.grid_pos, self.goal_phase)
+
         return self.current_state, {}
 
     def step(self, action):
