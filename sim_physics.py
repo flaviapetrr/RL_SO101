@@ -55,8 +55,6 @@ class SO101Physics:
             for c in range(self.cols):
                 x = self.origin_xyz[0] + (c * self.cell_size)
                 y = self.origin_xyz[1] + (r * self.cell_size)
-                # printing actual position in space for ach cell for debug purposes
-                #print(f"[SIMP] cell ({r},{c}) at X={x:.3f} Y={y:.3f}")
                 z = 0.001 # hardcoded height (just above the ground level)
                 rgba = "0.2 0.6 1.0 0.4" if (r + c) % 2 == 0 else "0.1 0.4 0.8 0.4"
                 # flat cell index used as the site name -> matches the RL state index

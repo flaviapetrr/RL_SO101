@@ -1,0 +1,15 @@
+Parameter,Value
+update_mode,std
+replay_mode,prioritized_sweeping
+action_selection,softmax
+training_eps,65
+max_episode_steps,45
+std_step_val,-0.3
+gamma,0.95
+alpha,0.3
+beta,60
+convergence_n,10
+convergence_eps,0.001
+convergence_max,150
+theta,0.001
+error_threshold_deg,6.0

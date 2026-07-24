@@ -1,29 +1,3 @@
-"""
-real_env.py
-============
-Ambiente di training interamente sul robot reale.
-
-Non viene MAI usato per simulare la dinamica come fonte di verità - la
-"cella corrente" che il training vede è sempre quella letta dal robot
-reale via FK, discretizzata sulla cella più vicina, non quella nominale
-che è stata comandata.
-
-"Ostacolo dinamico" (errore di tracciamento sui primi 3 giunti):
-    Durante l'interpolazione verso una cella, ad ogni micro-step si
-    controlla l'errore reale-vs-comandato SOLO sui primi 3 giunti nella
-    catena cinematica (shoulder_pan, shoulder_lift, elbow_flex - quelli
-    che reggono il peso del braccio e sono più esposti a urti/blocchi).
-    Se l'errore supera ERROR_THRESHOLD_DEG:
-        1. il movimento si ferma IMMEDIATAMENTE (nessun altro comando inviato)
-        2. si legge la posizione vera raggiunta fin lì (FK sugli encoder)
-        3. lo stato del training viene aggiornato a quella cella vera
-        4. quello step riceve reward = -1
-
-    La penalità è "one-shot": non viene salvato nessun flag persistente,
-    quindi lo step successivo (anche nello stesso episodio) riparte
-    completamente pulito, senza alcun effetto residuo.
-"""
-
 import time
 import numpy as np
 from env import GridEnv
@@ -50,6 +24,7 @@ class RealGridEnv(GridEnv):
             real_robot,
             goal_sequence                    = None,
             start_pos                        = (3, 3),
+            std_step_val: float              = -0.3,
             safe_z: float                    = 0.05,
             n_interp_steps: int              = 30,
             traj_dt: float                   = 0.03,
@@ -60,7 +35,8 @@ class RealGridEnv(GridEnv):
         super().__init__(
             grid_shape=grid_shape,
             goal_sequence=goal_sequence,
-            start_pos=start_pos
+            start_pos=start_pos,
+            std_step_val=std_step_val
             )
 
         if real_robot is None:
@@ -163,25 +139,12 @@ class RealGridEnv(GridEnv):
 
     def _move_to_cell(self, row, col, monitor=False, custom_steps=None):
         """
-        Pattern unificato "IK -> interpola -> rileggi la cella vera",
-        usato sia da reset() sia da step() - evita di scrivere due volte
-        la stessa sequenza con il rischio che una delle due copie non
-        rilegga mai la posizione vera dopo il movimento.
+        executes the control pipeline for movement real execution
 
-        Args:
-            row, col: cella nominale target
-            monitor:  se True, applica il controllo urto sui primi 3
-                     giunti durante l'interpolazione (usato in step());
-                     se False, movimento "silenzioso" senza soglia
-                     (usato per andare a home/cella di partenza in reset())
-
-        Returns:
-            (true_row, true_col, interrupted, ik_failed)
-                true_row, true_col: cella vera raggiunta (via FK), o
-                                     (None, None) se la IK è fallita
-                interrupted:         True se il movimento si è fermato
-                                      per errore soglia (solo se monitor=True)
-                ik_failed:           True se la IK non ha trovato soluzione
+        returns: (true_row, true_col, interrupted, ik_failed)
+            true_row, true_col: true cell reached (thru FK) or (None, None) if IK failed
+            interrupted: True if movement interrupted due to hit detection
+            ik_failed: True if IK didn't find any solution
         """
         target_deg = self._compute_target_deg(row, col)
         if target_deg is None:
@@ -195,29 +158,30 @@ class RealGridEnv(GridEnv):
         true_row, true_col = self._true_position_and_cell()
         return true_row, true_col, interrupted, False
 
-    # ---------------------------------------------------------------
-    # gym interface
-    # ---------------------------------------------------------------
     def reset(self, seed=None, options=None):
-        # Inizializza fase e posizione nominale (es. 3,3) dal parent
+        """
+        handles the full reset of the environment at the beginning of every episode
+        """
+        # initializing phase a starting position
         super().reset(seed=seed, options=options)
 
         print("[RENV]   going to home pos")
+        # moving the robot to home position
         self._go_to_home()
         time.sleep(self.settle_time * 2)
 
         print("[RENV]   going to starting cell")
         nominal_row, nominal_col = divmod(self.grid_pos, self.cols)
-        true_row, true_col, _interrupted, ik_failed = self._move_to_cell(nominal_row, nominal_col, monitor=False, custom_steps=50)
+        true_row, true_col, _interrupted, ik_failed = self._move_to_cell(nominal_row, nominal_col, monitor=False, custom_steps=10)
 
         if ik_failed:
             print("[RENV]   error - IK failed during reset")
         else:
-            # Mai fidarsi del comando: la posizione di partenza è quella
-            # VERA letta dagli encoder, non quella nominale assunta ciecamente
+            # checking if the actual chell reached is the desired one
             if (true_row, true_col) != (nominal_row, nominal_col):
-                print(f"[RENV]   cella di partenza vera ({true_row},{true_col}) "
-                      f"diversa da quella nominale ({nominal_row},{nominal_col})")
+                print(f"[RENV]   true starting cell ({true_row},{true_col}) "
+                      f"different from nominal one ({nominal_row},{nominal_col})")
+            # oveerwriting actual position and state based on the real one
             self.grid_pos = true_row * self.cols + true_col
             self.current_state = self._encode(self.grid_pos, self.goal_phase)
 
@@ -225,34 +189,29 @@ class RealGridEnv(GridEnv):
 
     def step(self, action):
         """
-        Flow:
-            1. stesso controllo "muro" di GridEnv - nessun movimento
-               fisico se la mossa uscirebbe dalla griglia
-            2. IK per la cella nominale successiva
-            3. movimento fisico con monitoraggio dei primi 3 giunti
-            4a. se interrotto da errore soglia -> legge la cella vera
-                raggiunta fin lì, aggiorna lo stato, reward = -1
-                (one-shot, nessuna persistenza)
-            4b. se completato -> legge comunque la cella vera raggiunta
-                (può differire dalla nominale) e applica la logica di
-                goal standard SULLA CELLA VERA, non su quella comandata
+        main execution loop used for every RL step
+        
+        checks walls
+        performs IK
+        moves the robot monitoring the joints for hit detection
+
+        uses and compares nominal position to the real ones
         """
         current_row, current_col = divmod(self.grid_pos, self.cols)
         delta_row, delta_col = self.action_map[action]
         next_row, next_col = current_row + delta_row, current_col + delta_col
 
-        # muro: nessun movimento fisico, comportamento identico a GridEnv
+        # wall: no actual movement performed
         if not (0 <= next_row < self.rows and 0 <= next_col < self.cols):
-            return self.current_state, 0.0, False, False, {"msg": "wall"}
+            return self.current_state, self.std_step_val, False, False, {"msg": "wall"}
 
         true_row, true_col, interrupted, ik_failed = self._move_to_cell(next_row, next_col, monitor=True)
         if ik_failed:
-            return self.current_state, 0.0, True, False, {"msg": "IK failed"}
+            return self.current_state, self.std_step_val, True, False, {"msg": "IK failed"}
         self.grid_pos = true_row * self.cols + true_col
 
         if interrupted:
-            # penalità one-shot: nessun flag salvato, il prossimo step
-            # riparte identico a uno step normale
+            # if hit detected -> one time penalty
             self.current_state = self._encode(self.grid_pos, self.goal_phase)
             return self.current_state, -1.0, False, False, {"msg": "joint_error"}
 
@@ -262,10 +221,11 @@ class RealGridEnv(GridEnv):
             info_dict["nominal"] = (next_row, next_col)
             info_dict["actual"] = (true_row, true_col)
 
-        # nessuna interruzione -> logica di goal standard, sulla cella VERA
+        # if no interruption -> go one but based on real position
         goal_row, goal_col = self.goal_sequence[self.goal_phase]
         reached_goal = (true_row == goal_row and true_col == goal_col)
 
+        # checking and updating goal phases
         if reached_goal:
             self.goal_phase += 1
             is_last_goal = (self.goal_phase == self.n_goals)
@@ -276,4 +236,4 @@ class RealGridEnv(GridEnv):
                 return self.current_state, 1.0, False, False, {"msg": f"reached goal {self.goal_phase}"}
 
         self.current_state = self._encode(self.grid_pos, self.goal_phase)
-        return self.current_state, 0.0, False, False, {}
+        return self.current_state, self.std_step_val, False, False, {}

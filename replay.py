@@ -56,11 +56,6 @@ class DynaReplay():
             self.state_actions_set[current_state].add(action)
             self.state_actions_list[current_state].append(action)
 
-        # stupid debug to check model storage
-        #if next_state == 99:
-        #if reward != 0:
-        #    print(f"Update: State {current_state} | Action {action} -> Stored vals: {self.model[(current_state, action)]}")
-
     def random_sample(self):
         """samples a situation already experienced in the past"""
         # randomly chooses key
@@ -93,11 +88,6 @@ class PrioritizedSweepingReplay():
         self.model[(current_state, action)] = (next_state, reward, terminated)
         self.predecessors[next_state].add((current_state, action, reward, terminated))
 
-        # stupid debug to check model storage
-        #if next_state == 99: 
-        #if reward != 0:
-        #    print(f"Update: State {current_state} | Action {action} -> Stored vals: {self.model[(current_state, action)]}")
-
     def push(self, priority, state, action):
         if priority > self.theta:
             # using -priority as heapq pushes smaller nrs first
@@ -124,11 +114,6 @@ class ValueIterationReplay():
         """saves or updates transition in the agent model"""
         self.model[(current_state, action)] = (next_state, reward, terminated)
         self.known_states.add(current_state)
-
-        # stupid debug to check model storage
-        #if next_state == 99:
-        #if reward != 0:
-        #    print(f"Update: State {current_state} | Action {action} -> Stored vals: {self.model[(current_state, action)]}")
 
     def sample_n(self, n_samples):
         """returns n_samples known trasitions"""

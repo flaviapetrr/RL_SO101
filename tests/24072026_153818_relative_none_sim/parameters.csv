@@ -1,0 +1,10 @@
+Parameter,Value
+update_mode,relative
+replay_mode,none
+action_selection,softmax
+training_eps,65
+max_episode_steps,45
+std_step_val,0.0
+gamma,0.95
+alpha,0.3
+beta,60

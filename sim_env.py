@@ -17,15 +17,17 @@ class SimGridEnv(GridEnv):
             origin_xyz, 
             grid_shape,
             cell_size,
-            goal_sequence   = None,
-            start_pos       = (3, 3)
+            goal_sequence                    = None,
+            start_pos                        = (3, 3),
+            std_step_val: float              = -0.3
             ):
 
         # initializing RL logic -> state space, action space, goal seq, etc
         super().__init__(
             grid_shape=grid_shape,
             goal_sequence=goal_sequence,
-            start_pos=start_pos
+            start_pos=start_pos,
+            std_step_val=std_step_val
             )
         
         # initializing physics simulator -> load XML, visual grid, prepare MuJoCo phyisics obj

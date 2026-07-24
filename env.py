@@ -17,7 +17,8 @@ class GridEnv(gym.Env):
             self, 
             grid_shape: np.ndarray              = np.array([7, 7]), 
             goal_sequence                       = None,
-            start_pos                           = (3, 3)
+            start_pos                           = (3, 3),
+            std_step_val: float                 = -0.3
             ):
         
         super().__init__()
@@ -27,6 +28,7 @@ class GridEnv(gym.Env):
         self.n_cells            = self.rows * self.cols # total nr of cells
         self.goal_sequence      = list(goal_sequence) if goal_sequence is not None else [(0, 0)]
         self.start_pos          = start_pos
+        self.std_step_val       = std_step_val
         self.n_goals            = len(self.goal_sequence)
         self.n_states           = self.n_cells * self.n_goals # augmented state space
         self.grid_pos           = 0  # pos on grid in self.n_cells
@@ -115,7 +117,7 @@ class GridEnv(gym.Env):
         # checking if wall hit
         # if going outside the grid stay in the current position, no reward, continue ep
         if not (0 <= next_row < self.rows and 0 <= next_col < self.cols):
-            return self.current_state, 0.0, False, False, {"msg": "wall"}
+            return self.current_state, self.std_step_val, False, False, {"msg": "wall"}
 
         # valid move -> updating current grid_pos
         self.grid_pos = next_row * self.cols + next_col
@@ -144,4 +146,4 @@ class GridEnv(gym.Env):
         # if no goal reached aka normal step -> updating state, no reward, continue ep
         self.current_state = self._encode(self.grid_pos, self.goal_phase)
         
-        return self.current_state, 0, False, False, {}
+        return self.current_state, self.std_step_val, False, False, {}
